@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Approval App</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f4f5f7;
+      color: #172b4d;
+    }
+
+    header {
+      background: #0052cc;
+      color: white;
+      padding: 16px 32px;
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header a {
+      font-size: 13px;
+      color: #b3d4ff;
+      text-decoration: none;
+      font-weight: 400;
+    }
+
+    header a:hover { color: white; }
+
+    .tabs {
+      display: flex;
+      background: #fff;
+      border-bottom: 2px solid #dfe1e6;
+      padding: 0 32px;
+    }
+
+    .tab {
+      padding: 14px 24px;
+      cursor: pointer;
+      font-weight: 500;
+      color: #6b778c;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+    }
+
+    .tab.active {
+      color: #0052cc;
+      border-bottom-color: #0052cc;
+    }
+
+    .view { display: none; padding: 32px; max-width: 720px; margin: 0 auto; }
+    .view.active { display: block; }
+
+    .card {
+      background: white;
+      border-radius: 8px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .card h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+
+    label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: #6b778c; }
+
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #dfe1e6;
+      border-radius: 4px;
+      font-size: 14px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    input:focus, textarea:focus { border-color: #0052cc; }
+
+    textarea { resize: vertical; min-height: 80px; }
+
+    button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-primary { background: #0052cc; color: white; }
+    .btn-primary:hover { background: #0747a6; }
+    .btn-approve { background: #00875a; color: white; }
+    .btn-approve:hover { background: #006644; }
+    .btn-reject { background: #de350b; color: white; }
+    .btn-reject:hover { background: #bf2600; }
+    .btn-check { background: #6554c0; color: white; }
+    .btn-check:hover { background: #403294; }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: 4px;
+      font-size: 14px;
+      margin-top: 14px;
+      display: none;
+    }
+
+    .alert.info { background: #deebff; color: #0052cc; }
+    .alert.success { background: #e3fcef; color: #006644; }
+    .alert.error { background: #ffebe6; color: #bf2600; }
+
+    /* Temporal explanation box */
+    .temporal-box {
+      display: none;
+      margin-top: 16px;
+      border: 1px solid #c0b6f2;
+      border-radius: 6px;
+      background: #f3f0ff;
+      padding: 14px 16px;
+      font-size: 13px;
+      color: #403294;
+    }
+
+    .temporal-box .tb-title {
+      font-weight: 600;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .temporal-box ul {
+      padding-left: 18px;
+      line-height: 1.8;
+    }
+
+    .temporal-box a {
+      color: #403294;
+      font-weight: 600;
+      word-break: break-all;
+    }
+
+    .request-item {
+      border: 1px solid #dfe1e6;
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .request-item .meta { font-size: 13px; color: #6b778c; margin-bottom: 8px; }
+
+    .request-actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+    .request-actions input { margin: 0; flex: 1; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge.pending  { background: #fffae6; color: #974f0c; }
+    .badge.completed { background: #e3fcef; color: #006644; }
+    .badge.approved  { background: #e3fcef; color: #006644; }
+    .badge.rejected  { background: #ffebe6; color: #bf2600; }
+
+    .empty { text-align: center; color: #97a0af; padding: 32px; font-size: 14px; }
+
+    .status-result { margin-top: 14px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  Approval App
+  <a href="http://localhost:8080" target="_blank">Open Temporal UI →</a>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('requester')">Requester</div>
+  <div class="tab" onclick="switchTab('approver')">Approver</div>
+</div>
+
+<!-- REQUESTER VIEW -->
+<div class="view active" id="view-requester">
+
+  <div class="card">
+    <h2>Submit a Request</h2>
+    <label>Your Name</label>
+    <input type="text" id="req-name" placeholder="e.g. Alice" />
+    <label>Reason</label>
+    <textarea id="req-reason" placeholder="Describe what you need approved..."></textarea>
+    <button class="btn-primary" onclick="submitRequest()">Submit Request</button>
+    <div class="alert" id="submit-alert"></div>
+
+    <div class="temporal-box" id="submit-temporal">
+      <div class="tb-title">⚙️ What just happened in Temporal?</div>
+      <ul>
+        <li>A new <strong>Workflow Execution</strong> was started — Temporal assigned it a unique ID.</li>
+        <li>The workflow entered a <strong>waiting state</strong>, blocking until an approver sends a signal.</li>
+        <li>This state is <strong>persisted to the database</strong> — it survives server restarts.</li>
+        <li>The worker is now polling, ready to resume when a signal arrives.</li>
+      </ul>
+      <div style="margin-top:10px">
+        👉 <a id="submit-temporal-link" href="#" target="_blank">View this workflow in Temporal UI</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Check Request Status</h2>
+    <label>Workflow ID</label>
+    <input type="text" id="check-wfid" placeholder="approval-xxxxxxxx-xxxx-..." />
+    <button class="btn-check" onclick="checkStatus()">Check Status</button>
+    <div class="alert" id="check-alert"></div>
+    <div class="status-result" id="status-result"></div>
+
+    <div class="temporal-box" id="check-temporal">
+      <div class="tb-title">⚙️ What just happened in Temporal?</div>
+      <div id="check-temporal-text"></div>
+      <div style="margin-top:10px">
+        👉 <a id="check-temporal-link" href="#" target="_blank">View this workflow in Temporal UI</a>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- APPROVER VIEW -->
+<div class="view" id="view-approver">
+
+  <div class="card">
+    <h2>Pending Requests <button class="btn-primary" style="float:right;padding:6px 14px;font-size:12px" onclick="loadPending()">Refresh</button></h2>
+    <div id="pending-list"><div class="empty">Click Refresh to load pending requests.</div></div>
+  </div>
+
+</div>
+
+<script>
+  const API = 'http://localhost:8000';
+  const TEMPORAL_UI = 'http://localhost:8080';
+
+  function temporalWorkflowUrl(workflowId) {
+    return `${TEMPORAL_UI}/namespaces/default/workflows/${encodeURIComponent(workflowId)}`;
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', (i === 0 && tab === 'requester') || (i === 1 && tab === 'approver'));
+    });
+    document.getElementById('view-requester').classList.toggle('active', tab === 'requester');
+    document.getElementById('view-approver').classList.toggle('active', tab === 'approver');
+    if (tab === 'approver') loadPending();
+  }
+
+  function showAlert(id, type, msg) {
+    const el = document.getElementById(id);
+    el.className = `alert ${type}`;
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  async function submitRequest() {
+    const requester = document.getElementById('req-name').value.trim();
+    const reason = document.getElementById('req-reason').value.trim();
+    if (!requester || !reason) return showAlert('submit-alert', 'error', 'Please fill in all fields.');
+
+    const res = await fetch(`${API}/requests`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requester, reason }),
+    });
+    const data = await res.json();
+
+    showAlert('submit-alert', 'success', `Request submitted! Workflow ID: ${data.workflow_id}`);
+    document.getElementById('req-name').value = '';
+    document.getElementById('req-reason').value = '';
+
+    const box = document.getElementById('submit-temporal');
+    const link = document.getElementById('submit-temporal-link');
+    link.href = temporalWorkflowUrl(data.workflow_id);
+    link.textContent = `View workflow: ${data.workflow_id}`;
+    box.style.display = 'block';
+  }
+
+  async function checkStatus() {
+    const wfid = document.getElementById('check-wfid').value.trim();
+    if (!wfid) return showAlert('check-alert', 'error', 'Please enter a workflow ID.');
+
+    const res = await fetch(`${API}/requests/${wfid}`);
+    if (!res.ok) return showAlert('check-alert', 'error', 'Workflow not found.');
+
+    const data = await res.json();
+    document.getElementById('check-alert').style.display = 'none';
+
+    const result = document.getElementById('status-result');
+    const box = document.getElementById('check-temporal');
+    const text = document.getElementById('check-temporal-text');
+    const link = document.getElementById('check-temporal-link');
+
+    link.href = temporalWorkflowUrl(wfid);
+    link.textContent = `View workflow: ${wfid}`;
+
+    if (data.status === 'completed') {
+      const decision = data.result?.decision || 'unknown';
+      const comment = data.result?.comment || '';
+      result.innerHTML = `
+        <span class="badge ${decision}">${decision.toUpperCase()}</span>
+        <div style="margin-top:8px"><strong>Comment:</strong> ${comment || '(none)'}</div>
+        <div style="font-size:12px;color:#97a0af;margin-top:4px">Closed: ${data.close_time}</div>
+      `;
+      text.innerHTML = `<ul>
+        <li>The approver sent an <strong>${decision}</strong> signal to this workflow.</li>
+        <li>Temporal delivered the signal, which <strong>unblocked the waiting workflow</strong>.</li>
+        <li>The workflow ran the <strong>notify activity</strong>, then completed.</li>
+        <li>The full event history is permanently stored in the database.</li>
+      </ul>`;
+    } else {
+      result.innerHTML = `<span class="badge pending">PENDING</span> — waiting for approver decision.`;
+      text.innerHTML = `<ul>
+        <li>The workflow is <strong>still waiting</strong> for an approve or reject signal.</li>
+        <li>No timer, no polling — Temporal just holds the state until a signal arrives.</li>
+        <li>Even if the server restarts, this workflow will still be here waiting.</li>
+      </ul>`;
+    }
+
+    box.style.display = 'block';
+  }
+
+  async function loadPending() {
+    const res = await fetch(`${API}/requests`);
+    const data = await res.json();
+    const container = document.getElementById('pending-list');
+
+    if (data.length === 0) {
+      container.innerHTML = '<div class="empty">No pending requests.</div>';
+      return;
+    }
+
+    container.innerHTML = data.map(wf => `
+      <div class="request-item" id="item-${wf.workflow_id}">
+        <div>
+          <strong>${wf.workflow_id}</strong>
+          <span class="badge pending">PENDING</span>
+        </div>
+        <div class="meta">
+          Started: ${new Date(wf.start_time).toLocaleString()} &nbsp;·&nbsp;
+          <a href="${temporalWorkflowUrl(wf.workflow_id)}" target="_blank" style="color:#403294;font-size:12px">View in Temporal UI →</a>
+        </div>
+        <div class="request-actions">
+          <input type="text" id="comment-${wf.workflow_id}" placeholder="Comment (optional)" />
+          <button class="btn-approve" onclick="decide('${wf.workflow_id}', 'approve')">Approve</button>
+          <button class="btn-reject" onclick="decide('${wf.workflow_id}', 'reject')">Reject</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function decide(workflowId, action) {
+    const comment = document.getElementById(`comment-${workflowId}`).value.trim();
+    await fetch(`${API}/requests/${workflowId}/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ comment }),
+    });
+
+    const item = document.getElementById(`item-${workflowId}`);
+    item.innerHTML = `
+      <div>
+        <strong>${workflowId}</strong>
+        <span class="badge ${action}d">${action.toUpperCase()}D</span>
+      </div>
+      <div class="meta">Comment: ${comment || '(none)'}</div>
+      <div class="temporal-box" style="display:block;margin-top:12px">
+        <div class="tb-title">⚙️ What just happened in Temporal?</div>
+        <ul>
+          <li>A <strong>${action}</strong> signal was sent to the running workflow.</li>
+          <li>Temporal delivered it, <strong>unblocking the workflow</strong> from its wait state.</li>
+          <li>The workflow ran the <strong>notify activity</strong> and is now completing.</li>
+          <li>The requester can now check their status to see the decision.</li>
+        </ul>
+        <div style="margin-top:10px">
+          👉 <a href="${temporalWorkflowUrl(workflowId)}" target="_blank">View workflow in Temporal UI →</a>
+        </div>
+      </div>
+    `;
+  }
+</script>
+
+</body>
+</html>
